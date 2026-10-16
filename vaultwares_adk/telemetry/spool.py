@@ -100,6 +100,13 @@ def deliver(batch: Dict[str, Any], config: TelemetryConfig, kind: str = "runs") 
         return "dropped"
 
 
+#: path -> (size, mtime_ns, batches). /health calls spool_backlog on every request; re-reading the whole spool
+#: (52 MB, 38k batches on 16 Oct 2026, the drain stuck on 422s) took 8-15 s and made callers with a 5 s health
+#: timeout (Panopticam's moments) think the embed server was down. Only new or changed files are read now.
+_COUNTS: Dict[str, tuple] = {}
+_COUNTS_LOCK = threading.Lock()
+
+
 def spool_backlog(config: TelemetryConfig) -> Dict[str, int]:
     """Count undelivered batches on disk, for health reporting."""
     spool_dir = Path(config.spool_dir)
@@ -109,10 +116,21 @@ def spool_backlog(config: TelemetryConfig) -> Dict[str, int]:
         if not spool_dir.exists():
             return {"batches": 0, "bytes": 0, "files": 0}
         files = list(spool_dir.glob("*.jsonl"))
-        for path in files:
-            total_bytes += path.stat().st_size
-            with path.open("r", encoding="utf-8", errors="replace") as handle:
-                batches += sum(1 for line in handle if line.strip())
+        with _COUNTS_LOCK:
+            seen = set()
+            for path in files:
+                st = path.stat()
+                key = str(path)
+                seen.add(key)
+                hit = _COUNTS.get(key)
+                if hit is None or hit[0] != st.st_size or hit[1] != st.st_mtime_ns:
+                    with path.open("r", encoding="utf-8", errors="replace") as handle:
+                        hit = (st.st_size, st.st_mtime_ns, sum(1 for line in handle if line.strip()))
+                    _COUNTS[key] = hit
+                total_bytes += st.st_size
+                batches += hit[2]
+            for gone in set(_COUNTS) - seen:
+                del _COUNTS[gone]
         return {"batches": batches, "bytes": total_bytes, "files": len(files)}
     except Exception:
         return {"batches": batches, "bytes": total_bytes, "files": 0}

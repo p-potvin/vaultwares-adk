@@ -80,7 +80,34 @@ foreach ($file in $files) {
 
     $sent = 0
     $failed = 0
-    foreach ($line in $lines) {
+    foreach ($raw in $lines) {
+        $line = $raw.Trim()
+        # vw CLI runs (cli-*.jsonl, vault-commander record-vw-run.ps1) were written without provider /
+        # runtime until 16 Oct 2026; the API requires both (422), so fill them in before sending.
+        if (-not $isRollup -and ($line -notmatch '"provider"\s*:' -or $line -notmatch '"runtime"\s*:')) {
+            try {
+                $obj = $line | ConvertFrom-Json -Depth 64
+                foreach ($r in @($obj.runs)) {
+                    if (-not $r.PSObject.Properties['provider'] -or -not $r.provider) { $r | Add-Member -NotePropertyName provider -NotePropertyValue 'vaultwares' -Force }
+                    if (-not $r.PSObject.Properties['runtime'] -or -not $r.runtime) {
+                        $cmd = if ($r.PSObject.Properties['command']) { [string]$r.command } else { '' }
+                        $rt = switch -Regex ($cmd) {   # same table as vault-commander's record-vw-run.ps1 Get-VwRuntime
+                            '^audiocpp|^dub$|^say$' { 'audio.cpp' }
+                            'subtitles|subs$|^biased-subs$|^voices$' { 'nemo-speech' }
+                            '^riva' { 'riva' }
+                            '^maxine' { 'maxine' }
+                            'face|identity|gallery|^tag-images$|^add-model-images$|^organize-faces$|^trellis$|^identify-video$' { 'kfc' }
+                            '^clip$|convert|^extract-|^reduce-videosize$|^rtx-vsr$|preview-generator' { 'ffmpeg' }
+                            default { if ($r.PSObject.Properties['host'] -and $r.host) { [string]$r.host } else { $env:COMPUTERNAME } }
+                        }
+                        $r | Add-Member -NotePropertyName runtime -NotePropertyValue $rt -Force
+                    }
+                }
+                $line = $obj | ConvertTo-Json -Depth 64 -Compress
+            } catch {
+                Write-DrainLog "    could not normalise a line: $($_.Exception.Message)"
+            }
+        }
         $headers = @{ "Content-Type" = "application/json"; "User-Agent" = "vw-run-spool-drain/1" }
         if ($ApiKey) { $headers["x-api-key"] = $ApiKey }
         try {
