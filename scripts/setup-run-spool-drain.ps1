@@ -12,7 +12,7 @@
 #>
 [CmdletBinding()]
 param(
-    [string]$SpoolDir = "D:\AiHistory\run-spool",
+    [string]$SpoolDir = "F:\AiHistory\run-spool",
     [string]$ApiUrl = "https://api.vaultwares.ca",
     [switch]$StartNow
 )

@@ -15,9 +15,9 @@ from pathlib import Path
 from typing import Optional
 
 # Mirrors the agent-ledger input tracker: spool lives beside the consuming repo
-# unless an absolute location is pinned. D:\AiHistory\spool is the convention on
+# unless an absolute location is pinned. F:\AiHistory\spool is the convention on
 # the Windows hosts, but a relative fallback keeps Linux hosts working.
-_DEFAULT_SPOOL = Path(os.environ.get("VW_RUNS_SPOOL_DIR") or r"D:\AiHistory\run-spool")
+_DEFAULT_SPOOL = Path(os.environ.get("VW_RUNS_SPOOL_DIR") or r"F:\AiHistory\run-spool")
 
 
 def _env(*names: str, default: str = "") -> str:

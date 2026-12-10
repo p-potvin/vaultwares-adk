@@ -29,7 +29,7 @@ param(
 Set-StrictMode -Version Latest
 $ErrorActionPreference = "Stop"
 
-if (-not $SpoolDir) { $SpoolDir = "D:\AiHistory\run-spool" }
+if (-not $SpoolDir) { $SpoolDir = if ($env:VW_RUNS_SPOOL_DIR) { $env:VW_RUNS_SPOOL_DIR } else { "F:\AiHistory\run-spool" } }
 if (-not $ApiUrl) {
     $ApiUrl = $env:VW_API_URL
     if (-not $ApiUrl) { $ApiUrl = [Environment]::GetEnvironmentVariable("VW_API_URL", "Machine") }

@@ -20,7 +20,7 @@ param(
     [string]$PythonExe,
     [double]$IntervalSeconds = 60,
     [string]$ApiUrl = "https://api.vaultwares.ca",
-    [string]$SpoolDir = "D:\AiHistory\run-spool",
+    [string]$SpoolDir = "F:\AiHistory\run-spool",
     [string]$Project,
     [switch]$StartNow,
     [switch]$SkipDeps
